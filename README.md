@@ -30,7 +30,11 @@ Once the baseline is representative, stop that instance and **replace** `-e LEAR
 
 Mount a private, root-readable msmtp config with a default account, sender, SMTP host, port, TLS and credentials. Keep it outside the repository. Without explicit learning mode, startup requires `MAIL_TO` and checks the local account with `msmtp --pretend`. This does not authenticate to the server or test delivery.
 
-Each alert includes the MAC, IPv4 address, UTC detection time, hostname from the system resolver and vendor from the bundled IEEE prefix list. Missing names and vendors show as `unknown`. A device asleep during baseline can still trigger a first-seen alert.
+Each alert includes the MAC, IPv4 address, UTC detection time, hostname and vendor. A device asleep during baseline can still trigger a first-seen alert.
+
+If reverse DNS fails, the container sends a unicast mDNS query to the new device on UDP 5353. It asks for the reverse name and advertised service types, then checks service replies for a matching IPv4 address. Some devices only answer multicast or don't advertise names. Missing names and vendors show as `unknown`.
+
+Vendor lookup uses the IEEE MA-L registry downloaded over HTTPS when building the image. No device addresses are sent to IEEE. Use `podman build --no-cache` to refresh a cached copy. Updating the image does not resend alerts for known devices.
 
 Messages are saved under `pending/` on the data volume before delivery. Failed submissions are retried on startup and every `RETRY_SECONDS` (default 60), even on a quiet LAN. Learning mode pauses retries. A crash after SMTP acceptance but before the file is removed can cause a duplicate.
 

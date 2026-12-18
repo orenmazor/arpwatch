@@ -22,11 +22,17 @@ report() {
     local mac=$1 ip=$2 detected host vendor prefix
     detected=$(date -u +%FT%TZ)
     host=$(timeout 3 getent hosts "$ip" | awk 'NR == 1 {print $2}') || host=''
+    if [[ -z $host ]]; then
+        host=$(timeout 3 arpwatch-mdns "$ip") || host=''
+    fi
     prefix=${mac:0:8}
-    vendor=$(awk -v prefix="${prefix//:/-}" '
-        $1 == toupper(prefix) && $2 == "(hex)" {
-            sub(/^.*\(hex\)[[:space:]]+/, ""); sub(/\r$/, ""); print; exit
-        }' /usr/share/ieee-data/oui.txt) || vendor=''
+    vendor=''
+    if [[ -r /usr/local/share/oui.txt ]]; then
+        vendor=$(awk -v prefix="${prefix//:/-}" '
+            $1 == toupper(prefix) && $2 == "(hex)" {
+                sub(/^.*\(hex\)[[:space:]]+/, ""); sub(/\r$/, ""); print; exit
+            }' /usr/local/share/oui.txt)
+    fi
     printf 'Subject: New LAN device: %s\n\n' "$mac"
     printf 'Hostname: %s\nIP: %s\nMAC: %s\nVendor: %s\nDetected: %s\n' \
         "${host:-unknown}" "$ip" "$mac" "${vendor:-unknown}" "$detected"
