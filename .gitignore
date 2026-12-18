@@ -1,0 +1,6 @@
+.env
+msmtprc
+.msmtprc
+arp.dat*
+known-macs
+pending/
