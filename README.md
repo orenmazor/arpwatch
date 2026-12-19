@@ -30,7 +30,7 @@ Once the baseline is representative, stop that instance and **replace** `-e LEAR
 
 Mount a private, root-readable msmtp config with a default account, sender, SMTP host, port, TLS and credentials. Keep it outside the repository. Without explicit learning mode, startup requires `MAIL_TO` and checks the local account with `msmtp --pretend`. This does not authenticate to the server or test delivery.
 
-Each alert includes the MAC, IPv4 address, UTC detection time, hostname and vendor. A device asleep during baseline can still trigger a first-seen alert.
+The subject uses the hostname when available, otherwise the MAC. Each alert includes the MAC, IPv4 address, UTC detection time, hostname and vendor. The HTML email links the MAC to a MACVendors lookup; plain text includes the URL. Only the first three bytes are in the URL, so smaller vendor assignments may not resolve. The notifier does not call MACVendors, but mail scanners may follow the link. A device asleep during baseline can still trigger a first-seen alert.
 
 If reverse DNS fails, the container sends a unicast mDNS query to the new device on UDP 5353. It asks for the reverse name and advertised service types, then checks service replies for a matching IPv4 address. Some devices only answer multicast or don't advertise names. Missing names and vendors show as `unknown`.
 

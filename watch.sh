@@ -33,9 +33,26 @@ report() {
                 sub(/^.*\(hex\)[[:space:]]+/, ""); sub(/\r$/, ""); print; exit
             }' /usr/local/share/oui.txt)
     fi
-    printf 'Subject: New LAN device: %s\n\n' "$mac"
-    printf 'Hostname: %s\nIP: %s\nMAC: %s\nVendor: %s\nDetected: %s\n' \
-        "${host:-unknown}" "$ip" "$mac" "${vendor:-unknown}" "$detected"
+    python3 - "$host" "$ip" "$mac" "$vendor" "$detected" <<'PY'
+import sys
+from email.message import EmailMessage
+from html import escape
+
+host, ip, mac, vendor, detected = sys.argv[1:]
+if not host.isprintable():
+    host = ""
+# Only the vendor prefix leaves the network if a client follows the link.
+url = f"https://api.macvendors.com/{mac[:8]}"
+message = EmailMessage()
+message["Subject"] = f"New LAN device: {host or mac}"
+fields = {"Hostname": host or "unknown", "IP": ip, "MAC": mac,
+          "Vendor": vendor or "unknown", "Detected": detected}
+message.set_content("\n".join(f"{k}: {v}" for k, v in fields.items()) + f"\nVendor lookup: {url}")
+html = {k: escape(v) for k, v in fields.items()}
+html["MAC"] = f'<a href="{url}">{mac}</a>'
+message.add_alternative("<br>\n".join(f"{k}: {v}" for k, v in html.items()), subtype="html")
+sys.stdout.buffer.write(message.as_bytes())
+PY
 }
 
 deliver() {

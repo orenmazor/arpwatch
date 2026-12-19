@@ -24,7 +24,7 @@ msmtp() {
     cat >> sent
 }
 printf '%s\n' '#!/bin/sh' '[ "$2" = 192.0.2.2 ] && echo 192.0.2.2 test-device' > getent
-printf '%s\n' '#!/bin/sh' 'echo test-sensor.local' > arpwatch-mdns
+printf '%s\n' '#!/bin/sh' 'case "$1" in 192.0.2.3) echo test-sensor.local;; 192.0.2.5) echo "a<b.local";; esac' > arpwatch-mdns
 chmod +x getent arpwatch-mdns
 export PATH="$work:$PATH"
 export -f arpwatch msmtp
@@ -62,3 +62,21 @@ grep -Fx 'MAC: 88:13:bf:00:00:03' sent
 grep -Fx 'Hostname: test-sensor.local' sent
 if [[ -f /usr/local/share/oui.txt ]]; then grep -i '^Vendor: Espressif' sent; fi
 [[ $(grep -c '^Subject:' sent) == 2 ]]
+grep -Fx 'Subject: New LAN device: test-sensor.local' sent
+
+printf 'arpwatch: new station 192.0.2.4 02:00:00:00:00:04 test\n' > events
+printf 'arpwatch: new station 192.0.2.5 02:00:00:00:00:05 test\n' >> events
+bash "$script"
+grep -Fx 'Subject: New LAN device: 02:00:00:00:00:04' sent
+grep -F 'Hostname: a&lt;b.local' sent
+python3 - <<'PY'
+from email import policy
+from email.parser import BytesParser
+
+with open("original", "rb") as source:
+    mail = BytesParser(policy=policy.default).parse(source)
+assert mail["Subject"] == "New LAN device: test-device"
+url = "https://api.macvendors.com/00:00:0c"
+assert url in mail.get_body(("plain",)).get_content()
+assert f'<a href="{url}">00:00:0c:00:00:02</a>' in mail.get_body(("html",)).get_content()
+PY
